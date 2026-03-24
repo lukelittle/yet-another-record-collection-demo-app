@@ -1,0 +1,6 @@
+aws_region       = "us-east-1"
+environment      = "dev"
+project_name     = "lukes-records"
+bedrock_model_id = "amazon.nova-lite-v1:0"
+bedrock_region   = "us-east-1"
+discogs_csv_key  = "discogs.csv"

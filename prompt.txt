@@ -1,332 +1,309 @@
-You are a principal-level cloud engineer and AI systems architect. Generate a complete, production-ready demo repository that showcases Model Context Protocol (MCP) and FastMCP on AWS with a real web chatbot UI. This is for a live demo for a friend. 
+You are a senior AWS full-stack engineer and product-minded prototyper. Build a complete demo app called “Luke’s Record Collection” that showcases how to use FastMCP with AWS Bedrock and Amazon Nova Lite to let people chat with Luke’s Discogs-exported CSV file.
 
-This is NOT a toy. Do not hand-wave IAM, logging, build/deploy steps, frontend integration, or error handling. Prefer clarity and correctness. Produce a repo that someone can clone, deploy, and demo immediately.
+This is a fun demo app intended to show off Claude-style tool use patterns, MCP design, and practical AWS deployment. The app should feel polished, playful, and personal — not like a boring internal dashboard.
 
-========================================================
-HIGH-LEVEL DEMO STORY
-========================================================
-Build: “FastMCP and the Vinyl Collection Chatbot: Serverless Agentic AI in Action”
+## Core goal
 
-Audience takeaway:
-- MCP is the universal contract for agent-to-tool integration.
-- FastMCP makes tools easy to author (schemas + validation + registry).
-- AWS hosting pattern is real: S3 + CloudFront for web UI, API Gateway + Lambda for backend, S3 for data, least-privilege IAM.
-- The “agent” decides when to call tools (deterministic fallback + optional Bedrock reasoning mode).
+Create an AWS-native interactive chatbot where users can ask natural-language questions about Luke’s record collection, using data exported from Discogs as CSV.
 
-The chatbot must let me “chat about my records” naturally, with strong tool support:
-- Artist / title / label / year queries
-- Lists, counts, and filters
-- “What do I own by X?” “Do I have anything on label Y?” “How many records from 2016?” “Show me stuff between 2009 and 2012” “Give me a quick summary” etc.
+Example questions:
+- What genre of music does Luke like?
+- What is his most expensive album?
+- Which artists appear the most in the collection?
+- What decades does Luke collect the most?
+- What are the rarest-looking records in the collection?
+- What labels show up most often?
+- What formats does Luke buy the most?
+- Summarize Luke’s taste in music
+- If I wanted to buy Luke a record, what would fit his taste?
 
-========================================================
-REPO STRUCTURE (MANDATORY)
-========================================================
-Generate the full repo with exactly this structure:
+The chatbot should answer conversationally, but all factual and numeric claims must be grounded in the CSV data through MCP tools.
 
-/
-├── infra/
-│   ├── main.tf
-│   ├── providers.tf
-│   ├── variables.tf
-│   ├── outputs.tf
-│   ├── iam.tf
-│   ├── apigw.tf
-│   ├── lambda.tf
-│   ├── s3.tf
-│   ├── cloudfront.tf
-│   ├── website.tf
-│   └── terraform.tfvars.example
-├── app/
-│   ├── server.py
-│   ├── requirements.txt
-│   ├── __init__.py
-│   ├── vinyl/
-│   │   ├── __init__.py
-│   │   ├── discogs.py
-│   │   └── router.py
-│   └── tests/
-│       ├── test_discogs.py
-│       ├── test_router.py
-│       └── test_handler.py
-├── web/
-│   ├── index.html
-│   ├── app.js
-│   ├── styles.css
-│   └── config.js.tmpl
-├── architecture/
-│   └── diagram.md
-├── .gitignore
-└── README.md
+## Required tech stack
 
-========================================================
-AWS ARCHITECTURE REQUIREMENTS (MANDATORY)
-========================================================
-Terraform only. No CDK. No SAM.
+Use:
+- FastMCP for the MCP server
+- AWS Bedrock for model access
+- Amazon Nova Lite as the primary model
+- Terraform for infrastructure as code
+- Static frontend hosted on S3 + CloudFront
+- AWS-native backend/API for chat and tool orchestration
 
-Frontend:
-- S3 bucket for static website origin (PRIVATE)
-- CloudFront distribution in front of S3
-- CloudFront Origin Access Control (OAC) (preferred) or OAI
-- Default root object index.html
-- Reasonable cache behavior for static assets
-- Output CloudFront URL
+Prefer a simple, deployable, serverless architecture unless there is a strong reason not to.
 
-Backend:
-- API Gateway (HTTP API preferred) with routes:
-  - POST /chat
-  - GET  /tools  (returns tool schemas + descriptions)
-  - GET  /health (simple healthcheck)
-- Lambda (Python 3.11) behind API Gateway
-- CloudWatch logs for Lambda
-- API Gateway access logs in structured JSON
+## Architecture requirements
 
-Data:
-- Separate S3 bucket for discogs.csv (data bucket)
-- Lambda reads discogs.csv from S3
-- README describes how to upload discogs.csv and expected columns
+Build the app with these components:
 
-CORS:
-- Enable CORS on API Gateway so the CloudFront site can call it.
-- Use dev-friendly CORS for demo (GET/POST, Content-Type) but explain how to lock it down to the CloudFront domain.
+- **Frontend**
+  - Static web app
+  - Hosted on S3
+  - Served through CloudFront
+  - Responsive and polished
+  - Fun, personal, music-themed
 
-Security:
-- Least privilege IAM
-- No secrets in frontend
-- No public S3 buckets for website origin
+- **Backend/API**
+  - API Gateway + Lambda is preferred
+  - Server-side Bedrock calls only
+  - Handles chat requests, session context, and FastMCP integration
 
-========================================================
-FAST_MCP USAGE (MANDATORY AND NON-NEGOTIABLE)
-========================================================
-You MUST use the fastmcp Python library.
+- **MCP server**
+  - Built using FastMCP
+  - Deployed on AWS in a way that is practical for a demo app
+  - Exposes tools that operate over the normalized Discogs CSV data
+  - Can be Lambda-compatible or containerized if needed, but keep it simple
 
-The backend MUST:
-- Instantiate a FastMCP object
-- Register tools using @mcp.tool() decorators
-- Use FastMCP-generated schemas and validation as the source of truth
-- Invoke tools via the FastMCP tool registry (not by calling tool functions directly)
-- Provide an endpoint GET /tools that returns tool definitions (names, descriptions, JSON schema) from FastMCP
+- **Data layer**
+  - Raw Discogs CSV stored in S3
+  - Parsed and normalized representation for querying
+  - Optional DynamoDB metadata/cache if useful
+  - Do not overengineer this
 
-IMPORTANT ARCHITECTURAL NOTE:
-This deploys behind API Gateway + Lambda, not as a long-running MCP SSE server. That is intentional.
-FastMCP is used as the MCP tool definition + schema/validation + registry layer inside Lambda.
+- **LLM**
+  - Amazon Nova Lite on Bedrock
+  - Used for wording, summarization, synthesis, and conversational responses
+  - Not used to do math or make up rankings that should be computed deterministically
 
-Do NOT:
-- bypass FastMCP and manually validate params
-- re-implement JSON schemas by hand
-- treat FastMCP as optional
+## Design and theme
 
-========================================================
-MODEL CONFIGURATION (MANDATORY)
-========================================================
-Bedrock is OPTIONAL but supported. The system MUST work without Bedrock.
+The app is called:
 
-If Bedrock-based reasoning is implemented, it MUST:
-- Use AWS Bedrock with Amazon Nova Micro (the cheapest available Bedrock model)
-- Default model ID:
-  amazon.nova-micro-v1:0
-- Model ID MUST be configurable via environment variable:
-  BEDROCK_MODEL_ID
-- Region MUST be configurable via environment variable:
-  BEDROCK_REGION
+**Luke’s Record Collection**
 
-Environment variables:
-- USE_BEDROCK=true|false (default false)
-- BEDROCK_MODEL_ID=amazon.nova-micro-v1:0
-- BEDROCK_REGION=us-east-1 (or inferred from Lambda region)
-- DISCOGS_BUCKET=<set by Terraform>
-- DISCOGS_KEY=discogs.csv (default)
+It should be:
+- fun
+- polished
+- playful without being childish
+- inspired by the visual style of lukelittle.com
 
-When USE_BEDROCK=false:
-- The system MUST NOT attempt any Bedrock calls
-- The chatbot MUST still function fully using deterministic routing
+Do not guess blindly:
+- inspect lukelittle.com
+- derive an appropriate palette, feel, spacing, and aesthetic cues
+- then adapt that style into a more playful music/record collection experience
 
-When USE_BEDROCK=true:
-- Amazon Nova Micro may be used for:
-  - Tool selection (choosing FastMCP tools + arguments)
-  - Drafting conversational responses grounded in tool output
-- Tool execution MUST still go through FastMCP
-- Response JSON should include:
-  "model": "amazon.nova-micro-v1:0" when Bedrock was used, otherwise null
+Design direction:
+“Luke’s personal website aesthetic reimagined as a fun record-collector chatbot.”
 
-========================================================
-BEDROCK IAM REQUIREMENTS (MANDATORY)
-========================================================
-If Bedrock is enabled:
-- Lambda IAM role may include bedrock:InvokeModel
-- Permissions must be scoped to the model ARN for:
-  amazon.nova-micro-v1:0
-- No wildcard bedrock:* permissions
+It should feel like:
+- a tasteful personal project
+- a cool demo someone would show in a portfolio or live talk
+- modern and clean, with a little personality
 
-========================================================
-BACKEND API CONTRACT (MANDATORY)
-========================================================
-POST /chat
+## CSV / Discogs data handling
 
-Request JSON:
-{
-  "message": "string (required)",
-  "sessionId": "string (optional)",
-  "mode": "auto|deterministic|bedrock (optional)"
-}
+Assume the input is a Discogs export CSV and that the shape may vary slightly.
 
-Response JSON:
-{
-  "answer": "string",
-  "toolUsed": true/false,
-  "toolName": "string|null",
-  "toolArgs": { ... } | null,
-  "toolResults": [ "string", ... ] | null,
-  "requestId": "string",
-  "model": "string|null"
-}
+Build a robust ingestion and normalization layer that:
+- safely parses CSV
+- profiles columns automatically
+- maps Discogs-like fields into normalized fields
+- handles inconsistent headers and missing values
+- supports values such as artist, album, title, genre, style, label, catalog number, year, format, media condition, sleeve condition, notes, folder, date added, and estimated value if present
 
-Behavior:
-- In deterministic mode, use a robust rules-based router to decide tool usage and infer arguments.
-- In bedrock mode, use Bedrock to decide tool usage and draft a conversational answer (optional feature, must be mockable in tests).
-- In auto mode:
-  - if USE_BEDROCK=true, prefer bedrock mode
-  - else prefer deterministic mode
+Create a normalization layer that produces a predictable internal schema so the MCP tools can query data reliably.
 
-Health:
-- GET /health returns 200 with simple JSON.
+Where fields are ambiguous or absent, handle gracefully.
 
-Tools endpoint:
-- GET /tools returns a JSON listing of tool metadata and schemas from FastMCP.
+## MCP requirements
 
-========================================================
-VINYL “CHAT ABOUT MY RECORDS” FUNCTIONAL REQUIREMENTS
-========================================================
-Implement a Discogs CSV reader with:
-- S3 download with simple caching within a Lambda invocation
-- CSV parsing via csv.DictReader (no pandas)
-- Normalization helpers (strip, lowercasing, safe field access)
-- Handles missing columns gracefully with useful errors
+Use FastMCP to expose useful tools/resources over the record collection.
 
-Support common Discogs export columns but do not assume exact names only.
-Implement mapping strategy:
-- Prefer common headers: Artist, Title, Label, Released, Year, Format, Catalog#, Country, Date Added (if present)
-- If “Released” contains year-like values, parse year.
-- If a column is absent, tools still work with partial functionality.
+At minimum, create tools like:
 
-========================================================
-TOOLS (MUST BE FASTMCP TOOLS)
-========================================================
-Implement these as FastMCP tools with strong docstrings + type hints so schemas are excellent:
+- `get_collection_stats`
+- `get_top_artists`
+- `get_top_genres`
+- `get_top_styles`
+- `get_most_expensive_records`
+- `get_oldest_records`
+- `get_records_by_artist`
+- `get_records_by_genre`
+- `search_records`
+- `compare_genres`
+- `summarize_collection`
+- `recommend_gift_record`
+- `explain_answer_with_supporting_rows`
 
-1) query_vinyl_collection
-   Args:
-   - query_type: one of ["artist","title","label","year","all"]
-   - search_term: string
-   - limit: int default 10 (bounds 1..50)
-   Returns:
-   - list[str] formatted lines:
-     "Artist - Title (Label, Year)"
+The chatbot should use these tools to answer questions rather than reasoning directly over raw CSV.
 
-2) list_artists
-   Args:
-   - starts_with: optional string
-   - limit: int default 25 (bounds 1..100)
-   Returns:
-   - list[str] unique artist names, sorted
+For anything involving:
+- counts
+- rankings
+- top N lists
+- estimated value comparisons
+- artist frequency
+- genre breakdowns
+- decade distributions
 
-3) stats_summary
-   Returns a dict with:
-   - total_records
-   - unique_artists
-   - unique_labels
-   - year_min, year_max (if available)
-   - top_artists: list of {artist,count}
-   - top_labels: list of {label,count}
+compute these deterministically in code through MCP tools.
 
-4) filter_records
-   Args:
-   - artist: optional string
-   - label: optional string
-   - year_from: optional int
-   - year_to: optional int
-   - limit: int default 10 (bounds 1..50)
-   Returns:
-   - list[str] formatted lines
+Then let Nova Lite turn the computed results into natural, fun responses.
 
-All tools must:
-- Validate inputs via FastMCP schema/validation
-- Return stable shapes
-- Never throw raw exceptions to clients; log + return safe errors
+## Chat behavior
 
-========================================================
-“AGENT ROUTER” (MANDATORY)
-========================================================
-Implement a router that makes the chat feel natural without requiring Bedrock:
-- Detect intents:
-  - “what do I have by <artist>”
-  - “do I have anything on <label>”
-  - “records from <year>” and “between <year> and <year>”
-  - “how many records / stats / summary”
-  - “list artists”
-  - “search <term>” (falls back to query_type=all)
-- Infer tool name + args.
-- If no tool intent detected, answer politely as general knowledge and suggest example queries (“Try: what records do I have by Grimes?”)
+The chatbot should:
+- answer in a conversational and playful way
+- stay grounded in the dataset
+- clearly separate direct facts from interpretations
+- gracefully say when the data is insufficient
+- provide supporting evidence when useful
+- feel like an interactive “crate digging” assistant
 
-Optional Bedrock enhancement:
-- If USE_BEDROCK=true, Bedrock may:
-  - choose tool + args from the /tools schema
-  - call the tool
-  - draft a final conversational answer grounded in tool output
-But deterministic mode must work perfectly without Bedrock.
+Examples of good behavior:
+- “Luke seems to lean heavily toward post-punk and alternative rock based on artist frequency and genre tags.”
+- “The most expensive record in the export appears to be X at an estimated value of Y.”
+- “I can infer Luke likes jazz-adjacent records, but that’s a softer interpretation based on tags and artists rather than a field explicitly labeled favorite genre.”
 
-========================================================
-FRONTEND (MANDATORY)
-========================================================
-Build a simple, attractive chatbot UI with:
-- Transcript panel (user vs bot)
-- Input + send button
-- Tool indicator (“Used tool: stats_summary”)
-- Tool results expandable/collapsible (good for demo)
-- Loading state
-- Error display
-- “Examples” panel with clickable prompts:
-  - “What records do I have by Grimes?”
-  - “Do I have anything on 4AD?”
-  - “Show me records from 2016”
-  - “Give me a quick stats summary”
-  - “List some artists”
+## UI/UX requirements
 
-Frontend config:
-- Terraform must inject the API base URL into the frontend at deploy time.
-- Use web/config.js.tmpl and generate config.js via Terraform templatefile, then upload to S3.
-- app.js reads window.__CONFIG__.API_BASE_URL
+The frontend should include:
+- a nice landing panel
+- a chat interface
+- suggested starter prompts
+- a “Luke’s taste at a glance” summary card
+- a few quick insights generated from the data
+- a clean area for source/supporting rows or evidence
+- fun, music-themed microcopy
 
-Frontend calls:
-- POST `${API_BASE_URL}/chat` with JSON payload.
-- Show response fields (answer, tool used, results).
-- Optionally show whether Bedrock was used (“model”: value).
+Good UI touches:
+- empty-state copy with a crate-digging vibe
+- starter prompts like:
+  - “What genre does Luke seem to love most?”
+  - “What’s his most expensive record?”
+  - “Which artists show up the most?”
+  - “Summarize his taste in one paragraph”
+- optional “Surprise me” button
+- chat history in browser local storage
 
-No frameworks required; plain HTML/CSS/JS is fine. Keep it readable and demo-friendly.
+Do not make it look like a corporate analytics portal.
 
-========================================================
-TESTING REQUIREMENTS (MANDATORY)
-========================================================
-Use pytest. Tests must run locally without AWS credentials.
+## Implementation expectations
 
-Tests:
-- Discogs parsing + normalization
-- query_vinyl_collection behavior (case-insensitive, limits, no matches)
-- stats_summary correctness on small sample CSV
-- router intent detection and tool argument inference
-- handler end-to-end with mocked S3 and deterministic mode
+Preferred stack:
+- Frontend: React + Vite + TypeScript
+- Styling: Tailwind CSS
+- Backend/API: Python preferred if that makes FastMCP easier
+- FastMCP server: Python
+- IaC: Terraform only
 
-Mocking:
-- Use botocore Stubber or moto for S3
-- If Bedrock code exists, mock it entirely (no network calls)
+## Infrastructure as code
 
-========================================================
-TERRAFORM DEPLOYMENT REQUIREMENTS (MANDATORY)
-========================================================
-Terraform must:
-- Package Lambda (zip) from app/ including dependencies
-  - Prefer a simple build step using null_resource + local-exec:
-    pip install -r requirements.txt -t build/
-    copy app code into build/
-    zip build -> lambda.zip
-  - Keep it understandable for demo; document in README
-- Create API Gateway rout
+Use Terraform consistently for all AWS resources.
+
+Include Terraform for:
+- S3 bucket for frontend hosting
+- CloudFront distribution
+- S3 bucket for CSV storage if needed
+- API Gateway
+- Lambda functions
+- IAM roles and policies
+- any optional DynamoDB table if you use one
+- outputs and variables for deployment
+
+Keep IAM least-privilege and practical.
+
+## Security / engineering constraints
+
+- Bedrock calls must be server-side only
+- no secrets in the frontend
+- basic CORS configured correctly
+- app should be easy to deploy and understand
+- architecture should be demo-friendly and not overcomplicated
+
+## Repo deliverables
+
+Generate:
+1. recommended architecture
+2. folder structure
+3. full source code
+4. Terraform infrastructure
+5. FastMCP server implementation
+6. Bedrock integration using Amazon Nova Lite
+7. CSV ingestion and normalization logic
+8. frontend app
+9. system prompts / prompt templates
+10. README with local development and AWS deployment instructions
+11. sample CSV fixture or mocked sample data for local testing
+12. architecture diagram in Mermaid
+
+## Important implementation guidance
+
+The system should follow this pattern:
+
+1. User asks a question in the web app
+2. Backend sends the request into a chat orchestration layer
+3. FastMCP tools are available to answer structured questions about the collection
+4. Deterministic analytics are computed using the MCP tools
+5. Nova Lite uses those tool outputs to generate a polished response
+6. The UI shows the response plus supporting evidence when relevant
+
+Do not build a fake MCP layer. Build a real FastMCP-based implementation.
+
+## Prompting / orchestration behavior
+
+Design the orchestration so the model is encouraged to:
+- call tools first when a question depends on data
+- avoid unsupported claims
+- synthesize only after tool results are available
+- expose evidence where relevant
+
+Provide:
+- a strong system prompt
+- tool descriptions
+- prompt templates for chat requests
+- notes on how the orchestration works
+
+## Nice-to-have features if time permits
+
+- drag-and-drop CSV upload
+- filters for artist / genre / decade
+- simple charts for top artists or genres
+- “fun critic mode” toggle
+- “data mode” vs “vibes mode”
+- “record of the day” panel
+- quick insight chips
+
+## Product tone
+
+The app should feel like:
+- a fun demo someone would proudly show off
+- a little nerdy in a good way
+- personal and stylish
+- technically credible
+- a showcase of FastMCP + Bedrock + Terraform on AWS
+
+This is meant to be an impressive but realistic demo app for Claude-style coding and MCP usage.
+
+## Execution order
+
+Work in this order:
+1. Inspect lukelittle.com and derive the design cues
+2. Propose the architecture
+3. Create the repo structure
+4. Build the data ingestion and normalization layer
+5. Build the FastMCP server and tools
+6. Build the Bedrock Nova Lite orchestration
+7. Build the frontend
+8. Add Terraform
+9. Write the README and deployment instructions
+
+## Output format
+
+Start by giving me:
+1. a concise architecture overview
+2. the folder structure
+3. the implementation plan
+
+Then generate the actual code files.
+
+Do not stay at a high level. Build the MVP.
+
+Bias toward:
+- clear
+- deployable
+- elegant
+- demo-friendly
+
+Avoid overengineering.
+
+Whenever there is a tradeoff between “clever” and “clear,” choose “clear.”
